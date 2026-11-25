@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Barlow+Condensed:wght@500;600;700&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -61,6 +61,66 @@ body {
   font-family: var(--font-display);
 }
 
+/* Condensed board type, as used by the top board copied from the first
+   design (live-scores-football): giant title, match clock, stat numbers. */
+.font-condensed {
+  font-family: "Barlow Condensed", "Archivo", system-ui, sans-serif;
+}
+
+/* Top board backdrop motion, ported from the first design: a slow zoom
+   drift across the stadium photo plus a periodic floodlight sweep. */
+@keyframes board-kenburns {
+  from { transform: scale(1) translateX(0); }
+  to { transform: scale(1.14) translateX(-1.5%); }
+}
+
+.board-bg {
+  animation: board-kenburns 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes board-sweep {
+  0%, 55% { background-position: 130% 0; }
+  90%, 100% { background-position: -40% 0; }
+}
+
+.board-sweep {
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.13) 50%, transparent 58%);
+  background-size: 260% 100%;
+  animation: board-sweep 7s ease-in-out infinite;
+}
+
+/* Pitch markings along the board floor, ported from the first design. */
+.pitch-lines {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  height: 92px;
+  pointer-events: none;
+  opacity: 0.5;
+  background:
+    radial-gradient(ellipse 190px 44px at 50% 100%, transparent 62%, rgba(255, 255, 255, 0.5) 63%, rgba(255, 255, 255, 0.5) 65%, transparent 66%),
+    linear-gradient(90deg, transparent 49.85%, rgba(255, 255, 255, 0.45) 50%, transparent 50.15%);
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  transform: perspective(340px) rotateX(42deg);
+  transform-origin: bottom;
+}
+
+@keyframes cup-float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-9px) rotate(3deg); }
+}
+
+.cup-float {
+  animation: cup-float 5s ease-in-out infinite;
+  filter: drop-shadow(0 10px 22px rgba(245, 197, 24, 0.5)) saturate(1.15);
+}
+
+/* Hero crest tiles on the board tilt alternately, as in the first design. */
+.hero-badges > li:nth-child(odd) { transform: rotate(-4deg) translateY(2px); }
+.hero-badges > li:nth-child(even) { transform: rotate(3deg); }
+
 /* The purple design for the bottom half: a deep violet wash that starts
    strong just under the header and settles into the dark base lower down,
    with a soft sheen across the top. */
@@ -100,6 +160,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
   .ticker-track { animation: none; }
+  .board-bg { animation: none; }
+  .board-sweep { animation: none; }
+  .cup-float { animation: none; }
 }
 
 /* Phone tap targets: at least 32px tall. */

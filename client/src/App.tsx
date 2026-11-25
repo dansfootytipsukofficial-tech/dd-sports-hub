@@ -1,8 +1,37 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
-import stadiumHero from "./assets/stadium-hero.jpg";
+import boardStadium from "./assets/board-stadium.jpg";
 import ddLogo from "./assets/dd-sports-hub-logo.webp";
+import badgeArsenal from "./assets/badges/arsenal.png";
+import badgeManCity from "./assets/badges/man-city.png";
+import badgeLiverpool from "./assets/badges/liverpool.png";
+import badgeChelsea from "./assets/badges/chelsea.png";
+import badgeBarcelona from "./assets/badges/barcelona.png";
+import badgeRealMadrid from "./assets/badges/real-madrid.png";
+import badgeAtleticoMadrid from "./assets/badges/atletico-madrid.png";
+import badgeBayernMunich from "./assets/badges/bayern-munich.png";
+import badgePsg from "./assets/badges/psg.png";
+import badgeInter from "./assets/badges/inter.png";
+import badgeNapoli from "./assets/badges/napoli.png";
+import badgeDortmund from "./assets/badges/dortmund.png";
+
+// Crest tiles on the top board, copied from the first design
+// (live-scores-football): the same twelve club badges in the same order.
+const HERO_BADGES = [
+  badgeArsenal,
+  badgeManCity,
+  badgeLiverpool,
+  badgeChelsea,
+  badgeBarcelona,
+  badgeRealMadrid,
+  badgeAtleticoMadrid,
+  badgeBayernMunich,
+  badgePsg,
+  badgeInter,
+  badgeNapoli,
+  badgeDortmund,
+];
 
 type FixturesResponse = ApiResponse<typeof api, "getFixtures">;
 type League = FixturesResponse["leagues"][number];
@@ -41,6 +70,12 @@ function kickoffTime(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+function fmtHMS(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
 }
 
 function TeamBadge({ logo, name }: { logo: string | null; name: string }) {
@@ -338,68 +373,161 @@ export function App() {
       .slice(0, 12);
   }, [data]);
 
-  const leagueLogos = useMemo(() => {
-    if (!data) return [];
-    const seen = new Set<number>();
-    const out: { leagueId: number; name: string; logo: string }[] = [];
+  // Ticking clock for the board's match-clock line (ported from the first
+  // design): re-render once a second so the live minute / kickoff
+  // countdown moves in real time between the minute-by-minute polls.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const totalGoals = useMemo(() => {
+    if (!data) return 0;
+    let g = 0;
     for (const l of data.leagues) {
-      if (l.logo && !seen.has(l.leagueId)) {
-        seen.add(l.leagueId);
-        out.push({ leagueId: l.leagueId, name: l.name, logo: l.logo });
+      for (const f of l.fixtures) {
+        g += (f.homeGoals ?? 0) + (f.awayGoals ?? 0);
       }
     }
-    return out.slice(0, 10);
+    return g;
   }, [data]);
+
+  const matchClock = useMemo(() => {
+    if (!data) return { live: false, text: "Loading scores…" };
+    // Top live match: first league in board order with a live match,
+    // latest minute within that league (same rule as the first design).
+    let topLive: Fixture | null = null;
+    for (const l of data.leagues) {
+      const liveInLeague = l.fixtures.filter((f) =>
+        LIVE_STATUSES.has(f.statusShort),
+      );
+      if (liveInLeague.length > 0) {
+        topLive = liveInLeague.reduce((a, b) =>
+          (b.elapsed ?? 0) > (a.elapsed ?? 0) ? b : a,
+        );
+        break;
+      }
+    }
+    if (topLive) {
+      const scoreLine = `${topLive.home.name} ${topLive.homeGoals ?? 0}–${topLive.awayGoals ?? 0} ${topLive.away.name}`;
+      const extra = data.liveCount > 1 ? ` · ${data.liveCount} live now` : "";
+      if (topLive.statusShort === "HT") {
+        return { live: true, text: `Half time · ${scoreLine}${extra}` };
+      }
+      // Count the minute up from the feed's fetch time, like the first
+      // design — only for a fresh live fetch, never for a saved snapshot.
+      const sinceSec =
+        data.source === "api-football"
+          ? Math.max(
+              0,
+              Math.floor((nowMs - new Date(data.asOf).getTime()) / 1000),
+            )
+          : 0;
+      if (sinceSec > 0 && sinceSec < 300 && topLive.elapsed != null) {
+        const totalSec = topLive.elapsed * 60 + sinceSec;
+        const clock = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
+        return { live: true, text: `Live ${clock} · ${scoreLine}${extra}` };
+      }
+      const label =
+        topLive.elapsed != null ? `Live ${topLive.elapsed}'` : "Live";
+      return { live: true, text: `${label} · ${scoreLine}${extra}` };
+    }
+    const next = data.leagues
+      .flatMap((l) => l.fixtures)
+      .filter(
+        (f) =>
+          (f.statusShort === "NS" || f.statusShort === "TBD") && f.kickoff,
+      )
+      .map((f) => ({ f, ko: new Date(f.kickoff).getTime() }))
+      .filter((x) => !Number.isNaN(x.ko) && x.ko > nowMs - 30_000)
+      .sort((a, b) => a.ko - b.ko)[0];
+    if (next) {
+      const diff = next.ko - nowMs;
+      return {
+        live: false,
+        text:
+          diff > 0
+            ? `Next kickoff in ${fmtHMS(diff)} · ${next.f.home.name} v ${next.f.away.name} · ${kickoffTime(next.f.kickoff)}`
+            : `Kicking off now · ${next.f.home.name} v ${next.f.away.name}`,
+      };
+    }
+    return { live: false, text: "No matches live right now" };
+  }, [data, nowMs]);
 
   return (
     <div className="min-h-screen text-[var(--text)]">
-      <header className="relative overflow-hidden bg-[#05080f]">
-        <img
-          src={stadiumHero}
-          alt=""
+      {/* Top board copied from the first design (live-scores-football):
+          its stadium backdrop and treatment, giant condensed title,
+          stat chips, match-clock line, source tag and crest tiles.
+          Number two's big round logo stays in the brand slot, and the
+          red scores ticker stays as the strip along the board's foot,
+          above the board's gold bottom border. */}
+      <header className="relative isolate overflow-hidden border-b-[3px] border-[#d9a40a] bg-[#05030d] text-white shadow-[0_30px_60px_-20px_rgba(2,4,20,0.7),inset_0_-80px_90px_-40px_rgba(0,0,0,0.75)]">
+        <div
           aria-hidden
-          className="absolute inset-0 h-full w-full scale-[1.06] object-cover brightness-[1.07] contrast-[1.12] saturate-[1.35]"
+          className="board-bg absolute -inset-[6%] -z-[2]"
+          style={{
+            backgroundImage: `url(${boardStadium})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center 58%",
+          }}
         />
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/75"
+          className="absolute inset-0 -z-[2]"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(5,3,18,0.50) 0%, rgba(5,3,18,0.22) 38%, rgba(4,2,14,0.92) 100%), radial-gradient(720px 300px at 88% -40px, rgba(255,40,130,0.34), transparent 62%), radial-gradient(640px 300px at 6% -30px, rgba(45,91,255,0.38), transparent 62%), radial-gradient(520px 240px at 50% 115%, rgba(0,190,80,0.28), transparent 65%)",
+          }}
         />
-        <div
+        <div aria-hidden className="board-sweep absolute inset-0 -z-[1]" />
+        <div aria-hidden className="pitch-lines" />
+        <span
           aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(90%_120%_at_50%_0%,rgba(255,255,255,0.22)_0%,transparent_55%)]"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 shadow-[inset_0_-40px_60px_-30px_rgba(0,0,0,0.85),inset_0_24px_40px_-24px_rgba(255,255,255,0.25)]"
-        />
-        <div className="relative mx-auto max-w-3xl px-4 pb-5 pt-safe">
-          <div className="flex items-center gap-3 pt-4">
+          className="cup-float pointer-events-none absolute right-3 top-4 text-[52px] leading-none opacity-95 sm:right-4 sm:top-4 sm:text-[88px]"
+        >
+          🏆
+        </span>
+        <div className="relative mx-auto max-w-3xl px-4 pb-6 pt-safe">
+          <div className="flex items-center gap-3 pt-8 sm:gap-[18px] sm:pt-10">
             <img
               src={ddLogo}
               alt="DD Sports Hub logo"
-              className="h-20 w-20 shrink-0 rounded-full object-cover shadow-[0_10px_26px_rgba(0,0,0,0.6)]"
+              className="h-20 w-20 shrink-0 rounded-full object-cover shadow-[0_14px_30px_-8px_rgba(0,0,0,0.75),0_0_0_3px_rgba(245,197,24,0.9),0_0_34px_rgba(255,40,130,0.35)] sm:h-24 sm:w-24"
             />
-            <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[26px] font-black leading-tight tracking-tight text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.85)]">
-                DD Sports Hub
-              </h1>
-              <p className="text-xs font-medium text-white/85">
-                {data
-                  ? `${totalMatches ?? 0} matches · ${dayLabel(date)}`
-                  : "Live football scores"}
-              </p>
-            </div>
-            {data && data.liveCount > 0 && (
-              <span className="flex items-center gap-1.5 rounded-full bg-[#ef4444]/20 px-3 py-1.5 font-display text-sm font-bold text-[#fca5a5] ring-1 ring-[#ef4444]/40 backdrop-blur-sm">
-                <span className="live-dot inline-block h-2 w-2 rounded-full bg-[var(--live-dot)]" />
-                {data.liveCount} LIVE
-              </span>
-            )}
+            <h1 className="font-condensed min-w-0 text-[clamp(2.75rem,10vw,4.75rem)] font-bold uppercase leading-[0.88] tracking-[0.005em] text-white [text-shadow:0_3px_0_rgba(0,0,0,0.35),0_10px_28px_rgba(0,0,0,0.65),0_26px_60px_rgba(0,0,0,0.55)]">
+              DD Sports <span className="text-[#ff2882]">Hub</span>
+            </h1>
+          </div>
+          <p className="mt-3 text-[17px] font-semibold leading-snug text-[#e2f2e4] [text-shadow:0_2px_10px_rgba(0,0,0,0.7)]">
+            Scores. Scorers. Stats. AI tips.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[rgba(4,26,12,0.55)] px-4 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#eaf7ec] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-[10px]">
+              <span className="live-dot inline-block h-2 w-2 rounded-full bg-[var(--live-dot)]" />
+              <b className="font-condensed text-[22px] font-bold leading-none text-white">
+                {data?.liveCount ?? 0}
+              </b>
+              live now
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[rgba(4,26,12,0.55)] px-4 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#eaf7ec] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-[10px]">
+              <b className="font-condensed text-[22px] font-bold leading-none text-white">
+                {totalMatches ?? 0}
+              </b>
+              {date === today ? "matches today" : "matches"}
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[rgba(4,26,12,0.55)] px-4 py-2 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#eaf7ec] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-[10px]">
+              <b className="font-condensed text-[22px] font-bold leading-none text-white">
+                {totalGoals}
+              </b>
+              {date === today ? "goals today" : "goals"}
+            </span>
             <button
               type="button"
               aria-label="Refresh scores"
               onClick={() => query.refetch()}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/30 backdrop-blur-sm"
+              className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/30 backdrop-blur-sm"
             >
               <svg
                 width="18"
@@ -418,27 +546,39 @@ export function App() {
               </svg>
             </button>
           </div>
-          {leagueLogos.length > 0 && (
-            <ul
-              aria-label="Leagues in today's scores"
-              className="mt-4 flex flex-wrap items-center gap-2"
-            >
-              {leagueLogos.map((l) => (
-                <li
-                  key={l.leagueId}
-                  title={l.name}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/92 shadow-[0_4px_14px_rgba(10,4,40,0.45)] ring-1 ring-white/60"
-                >
-                  <img
-                    src={l.logo}
-                    alt={l.name}
-                    loading="lazy"
-                    className="h-7 w-7 object-contain"
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          <div
+            role="timer"
+            aria-label="Match clock"
+            className="mt-5 flex items-center gap-3"
+          >
+            <span
+              aria-hidden
+              className={`inline-block h-3 w-3 shrink-0 rounded-full ${matchClock.live ? "live-dot bg-[var(--live-dot)]" : "bg-[#f5c518]"}`}
+            />
+            <span className="font-condensed min-w-0 truncate text-[clamp(1.55rem,5vw,2.4rem)] font-bold uppercase leading-[1.05] tracking-[0.02em] text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.65)]">
+              {matchClock.text}
+            </span>
+          </div>
+          <span className="mt-4 inline-block rounded-full bg-[#f5c518] px-3 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.09em] text-[#08130b]">
+            {data && data.source === "cache"
+              ? "API-Football · Last saved scores"
+              : "Live · API-Football"}
+          </span>
+          <ul aria-hidden className="hero-badges mt-6 flex flex-wrap gap-[11px]">
+            {HERO_BADGES.map((src, i) => (
+              <li
+                key={i}
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-[7px] shadow-[0_14px_28px_-8px_rgba(0,0,0,0.7),inset_0_1px_0_#fff,inset_0_-3px_6px_rgba(0,0,0,0.12)] sm:h-16 sm:w-16"
+              >
+                <img
+                  src={src}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-contain [filter:drop-shadow(0_3px_3px_rgba(0,0,0,0.30))]"
+                />
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="relative">
           <LiveTicker fixtures={tickerFixtures} />

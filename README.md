@@ -2,7 +2,7 @@
 
 Live scores app — football first, then all sports.
 
-Saved from Muse, version 7 (2026-11-25): full league list, Champions League first, then Premier League, La Liga, Serie A, Bundesliga, Ligue 1, other European and South American leagues and cups. No Japanese, Thai or Indian leagues. Header logo is the DD Sports Hub round logo, big in the circle.
+Saved from Muse, version 8 (2026-11-25): v7 full league list (Champions League first, then Premier League, La Liga, Serie A, Bundesliga, Ligue 1, other European and South American leagues and cups; no Japanese, Thai or Indian leagues) plus the top header board from the first design (live-scores-football) — stadium backdrop, big DD Sports Hub title, round DD Sports Hub logo, live stat chips and match clock, red scores ticker underneath, purple scores section below.
 
 ## Live data
 
@@ -16,7 +16,7 @@ Note: on 2026-11-25 the API-Football account behind the live app was suspended, 
 
 ## Images not in this push
 
-`client/src/assets/dd-sports-hub-logo.webp` and `client/src/assets/stadium-hero.jpg` are binary assets and were not included in this text-only push — add them back to `client/src/assets/` before building.
+Binary assets are not included in this text-only push — add them back to `client/src/assets/` before building: `dd-sports-hub-logo.webp`, `stadium-hero.jpg`, `board-stadium.jpg`, and `badges/*.png` (12 club badges).
 
 ## Run
 
