@@ -1,0 +1,8 @@
+{
+  "runtime": "typescript",
+  "platformVersion": 31,
+  "entry": "client/dist/index.html",
+  "name": "DD Sports Hub",
+  "slug": "dd-sports-hub",
+  "managedCronJobs": []
+}

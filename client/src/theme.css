@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --font-display: "Archivo", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #0d0a1f;
+  --surface: #171130;
+  --surface-2: #1f1845;
+  --text: #f1eefc;
+  --dim: #a79fd0;
+  --border: #2b2350;
+  --accent: #7c3aed;
+  --accent-soft: #a78bfa;
+  --live: #22c55e;
+  --live-dot: #ef4444;
+  --radius: 14px;
+  /* Purple stage: the rich purple design that fills the bottom half of the
+     page, below the header. */
+  --stage-1: #3d1e9e;
+  --stage-2: #27145f;
+  --stage-3: #160c38;
+  --card: #2e1a6b;
+  --card-2: #21124c;
+  --card-border: #5b3ec4;
+  --stage-control: #2a1660;
+  --stage-ring: #6d4bd8;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  background:
+    radial-gradient(120% 60% at 50% -10%, #2a1a5e 0%, transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* The purple design for the bottom half: a deep violet wash that starts
+   strong just under the header and settles into the dark base lower down,
+   with a soft sheen across the top. */
+.purple-stage {
+  box-shadow: inset 0 1px 0 rgba(196, 181, 253, 0.4);
+  background:
+    radial-gradient(90% 220px at 50% 0%, rgba(167, 139, 250, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, var(--stage-1) 0%, var(--stage-2) 380px, var(--stage-3) 100%);
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.live-dot {
+  animation: live-pulse 1.2s ease-in-out infinite;
+}
+
+/* Live ticker: scores drift across the bottom of the hero header. The
+   track holds the item list twice and slides by half its width for a
+   seamless loop. */
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.ticker-track {
+  animation: ticker-scroll linear infinite;
+  will-change: transform;
+}
+
+.ticker-mask {
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+  .ticker-track { animation: none; }
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
