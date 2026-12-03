@@ -1,0 +1,1 @@
+ALTER TABLE `tips` ADD COLUMN `source` TEXT DEFAULT 'manual' NOT NULL;
